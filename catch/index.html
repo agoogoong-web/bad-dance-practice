@@ -20,7 +20,7 @@ small{color:#9a8fac}
 <h1>캐치캐치 구간 연습</h1>
 <div id="wrap"><div id="player"></div></div>
 <div class="row" id="speeds"></div>
-<div class="row"><button id="loop" class="on">구간 반복</button><button id="mirror">거울 모드 끄기(원래 방향)</button><button id="prev">◀ 이전 구간</button><button id="next">다음 구간 ▶</button><button id="add">지금 위치에서 구간 나누기</button><button id="undo">↶ 실행 취소</button><button id="reset">처음 구간으로 되돌리기</button></div>
+<div class="row"><button id="full">▶ 전체 재생</button><button id="loop" class="on">구간 반복</button><button id="mirror">거울 모드 끄기(원래 방향)</button><button id="prev">◀ 이전 구간</button><button id="next">다음 구간 ▶</button><button id="add">지금 위치에서 구간 나누기</button><button id="undo">↶ 실행 취소</button><button id="reset">처음 구간으로 되돌리기</button></div>
 <ol id="list"></ol>
 <small>원본 영상이 이미 거울 모드입니다. 구간 경계는 대략 나눈 것입니다. 영상을 멈춘 자리에서 "시작=지금"/"끝=지금"을 누르면 맞출 수 있고, 시간 칸에 초를 직접 적어도 됩니다. 구간 반복 중에도 영상 막대를 끝 너머로 옮기면 그 자리에서 "끝=지금"을 누를 수 있습니다. 잘못 바꾸거나 지웠으면 "실행 취소"를 누르세요. 이 브라우저에 저장됩니다.</small>
 </main>
@@ -35,8 +35,9 @@ const snap=()=>{hist.push(JSON.stringify(segs));if(hist.length>50)hist.shift()};
 const $=i=>document.getElementById(i),fmt=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const save=()=>{try{localStorage[KEY]=JSON.stringify(segs)}catch{}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
-function render(){$('list').innerHTML=segs.map((g,i)=>`<li class="${i==cur?'on':''}"><button data-a="go" data-i="${i}">▶</button><input data-i="${i}" value="${esc(g.name)}" aria-label="구간 이름"><input type="number" inputmode="decimal" step="0.1" min="0" data-k="s" data-i="${i}" value="${g.s}" aria-label="시작 초">초 –<input type="number" inputmode="decimal" step="0.1" min="0" data-k="e" data-i="${i}" value="${g.e}" aria-label="끝 초">초<button data-a="s" data-i="${i}">시작=지금</button><button data-a="e" data-i="${i}">끝=지금</button><button data-a="del" data-i="${i}" aria-label="구간 삭제">✕</button></li>`).join('')}
-function go(i){cur=Math.max(0,Math.min(segs.length-1,i));render();if(p?.seekTo){p.seekTo(segs[cur].s,true);p.playVideo()}}
+function render(){$('list').innerHTML=segs.map((g,i)=>`<li class="${i==cur&&loop?'on':''}"><button data-a="go" data-i="${i}">▶</button><input data-i="${i}" value="${esc(g.name)}" aria-label="구간 이름"><input type="number" inputmode="decimal" step="0.1" min="0" data-k="s" data-i="${i}" value="${g.s}" aria-label="시작 초">초 –<input type="number" inputmode="decimal" step="0.1" min="0" data-k="e" data-i="${i}" value="${g.e}" aria-label="끝 초">초<button data-a="s" data-i="${i}">시작=지금</button><button data-a="e" data-i="${i}">끝=지금</button><button data-a="del" data-i="${i}" aria-label="구간 삭제">✕</button></li>`).join('')}
+const setLoop=v=>{loop=v;$('loop').classList.toggle('on',v);$('full').classList.toggle('on',!v);render()};
+function go(i){cur=Math.max(0,Math.min(segs.length-1,i));setLoop(true);if(p?.seekTo){p.seekTo(segs[cur].s,true);p.playVideo()}}
 $('list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,t=p?.getCurrentTime?.()??0;
  if(b.dataset.a=='go')return go(i);
  if(b.dataset.a=='s'&&t>=segs[i].e||b.dataset.a=='e'&&t<=segs[i].s)return;
@@ -52,7 +53,8 @@ $('add').onclick=()=>{const t=+(p?.getCurrentTime?.()??0).toFixed(1),i=segs.find
 $('reset').onclick=()=>{snap();segs=def();cur=0;save();render()};
 $('undo').onclick=()=>{if(!hist.length)return;segs=JSON.parse(hist.pop());cur=Math.min(cur,segs.length-1);save();render()};
 $('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
-$('loop').onclick=e=>{loop=!loop;e.target.classList.toggle('on',loop)};
+$('loop').onclick=()=>setLoop(!loop);
+$('full').onclick=()=>{setLoop(false);if(p?.seekTo){p.seekTo(0,true);p.playVideo()}};
 $('mirror').onclick=e=>e.target.classList.toggle('on',$('wrap').classList.toggle('m'));
 const sp=[0.5,0.75,1];$('speeds').innerHTML=sp.map(r=>`<button data-r="${r}" class="${r==1?'on':''}">${r}배속</button>`).join('');
 $('speeds').onclick=e=>{const r=+e.target.dataset.r;if(!r)return;p?.setPlaybackRate?.(r);for(const b of $('speeds').children)b.classList.toggle('on',b===e.target)};
